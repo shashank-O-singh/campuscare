@@ -1,8 +1,23 @@
 <?php
 declare(strict_types=1);
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $isHttps,
+    'httponly' => true,
+    'samesite' => $isHttps ? 'None' : 'Lax',
+]);
 session_start();
 $configPath = __DIR__ . '/config.php';
 $config = file_exists($configPath) ? require $configPath : require __DIR__ . '/config.example.php';
+$config['host'] = getenv('MYSQLHOST') ?: getenv('DB_HOST') ?: $config['host'];
+$config['port'] = getenv('MYSQLPORT') ?: getenv('DB_PORT') ?: ($config['port'] ?? '3306');
+$config['database'] = getenv('MYSQLDATABASE') ?: getenv('DB_NAME') ?: $config['database'];
+$config['username'] = getenv('MYSQLUSER') ?: getenv('DB_USER') ?: $config['username'];
+$config['password'] = getenv('MYSQLPASSWORD') !== false ? getenv('MYSQLPASSWORD') : (getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : $config['password']);
+$config['allowed_origin'] = getenv('ALLOWED_ORIGIN') ?: $config['allowed_origin'];
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: ' . $config['allowed_origin']);
 header('Access-Control-Allow-Credentials: true');
@@ -13,7 +28,7 @@ function db(): PDO {
     global $config;
     static $pdo;
     if (!$pdo) $pdo = new PDO(
-        "mysql:host={$config['host']};dbname={$config['database']};charset=utf8mb4",
+        "mysql:host={$config['host']};port={$config['port']};dbname={$config['database']};charset=utf8mb4",
         $config['username'], $config['password'],
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
     );
